@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bright Helpdesk | IT Support Ticketing</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+<!-- HEADER -->
+<div class="bg-slate-950 text-white px-4 py-4 flex justify-between items-center sticky top-0">
+  <h1 class="font-extrabold text-lg">🎫 Bright<span class="text-blue-500">Helpdesk</span></h1>
+  <div class="flex gap-2">
+    <button onclick="showTab('new')" class="bg-blue-600 px-4 py-2 rounded-full text-sm font-bold">+ New Ticket</button>
+    <button onclick="showTab('all')" class="bg-slate-800 px-4 py-2 rounded-full text-sm font-bold">All Tickets</button>
+    <button onclick="showTab('dashboard')" class="bg-slate-800 px-4 py-2 rounded-full text-sm font-bold">Dashboard</button>
+  </div>
+</div>
+
+<div class="max-w-6xl mx-auto p-4">
+  <!-- DASHBOARD -->
+  <div id="tab-dashboard" class="hidden">
+    <h2 class="text-2xl font-extrabold mb-4">IT Dashboard</h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl p-5 shadow"><p class="text-slate-500 text-sm">Total Tickets</p><p id="stat-total" class="text-3xl font-extrabold">0</p></div>
+      <div class="bg-white rounded-2xl p-5 shadow"><p class="text-slate-500 text-sm">Open</p><p id="stat-open" class="text-3xl font-extrabold text-red-600">0</p></div>
+      <div class="bg-white rounded-2xl p-5 shadow"><p class="text-slate-500 text-sm">In Progress</p><p id="stat-progress" class="text-3xl font-extrabold text-yellow-600">0</p></div>
+      <div class="bg-white rounded-2xl p-5 shadow"><p class="text-slate-500 text-sm">Resolved</p><p id="stat-resolved" class="text-3xl font-extrabold text-green-600">0</p></div>
+    </div>
+    <div class="bg-white rounded-2xl p-5 shadow mt-4">
+      <h3 class="font-bold mb-2">How SLA Works</h3>
+      <p class="text-sm text-slate-600">Urgent = Fix in 2 hours • High = Fix in 4 hours • Medium = Fix in 24 hours • Low = Fix in 48 hours. IT team must update status before time runs out.</p>
+    </div>
+  </div>
+
+  <!-- NEW TICKET -->
+  <div id="tab-new">
+    <h2 class="text-2xl font-extrabold mb-4">Raise a New Ticket</h2>
+    <div class="bg-white rounded-2xl p-6 shadow max-w-2xl">
+      <label class="text-sm font-bold">Your Name</label>
+      <input id="f-name" class="w-full border rounded-xl p-3 mt-1 mb-3" placeholder="e.g. Bright Maluti">
+      <label class="text-sm font-bold">Department</label>
+      <select id="f-dept" class="w-full border rounded-xl p-3 mt-1 mb-3">
+        <option>Finance</option><option>HR</option><option>IT</option><option>Operations</option><option>Sales</option><option>Reception</option>
+      </select>
+      <label class="text-sm font-bold">Category</label>
+      <select id="f-cat" class="w-full border rounded-xl p-3 mt-1 mb-3">
+        <option>Hardware - Laptop / Desktop</option><option>Software - App / Email / System</option><option>Network / Internet / WiFi</option><option>Printer / Scanner</option><option>Account / Password</option><option>Other</option>
+      </select>
+      <label class="text-sm font-bold">Priority</label>
+      <select id="f-prio" class="w-full border rounded-xl p-3 mt-1 mb-3">
+        <option>Low</option><option selected>Medium</option><option>High</option><option>Urgent</option>
+      </select>
+      <label class="text-sm font-bold">What is the problem?</label>
+      <textarea id="f-desc" rows="4" class="w-full border rounded-xl p-3 mt-1 mb-4" placeholder="e.g. My laptop won't turn on, printer shows paper jam..."></textarea>
+      <button onclick="createTicket()" class="bg-blue-600 text-white w-full py-3 rounded-full font-bold">Submit Ticket →</button>
+      <p class="text-xs text-slate-500 mt-2 text-center">Demo: Tickets save in this browser. In v2 we connect to Supabase.</p>
+    </div>
+  </div>
+
+  <!-- ALL TICKETS -->
+  <div id="tab-all" class="hidden">
+    <h2 class="text-2xl font-extrabold mb-4">All Tickets</h2>
+    <div class="flex gap-2 mb-4 flex-wrap">
+      <input id="search" oninput="render()" placeholder="Search by name, problem..." class="flex-1 min-w-[200px] border rounded-full px-4 py-2 bg-white">
+      <select id="filter-status" onchange="render()" class="border rounded-full px-3 py-2 bg-white"><option value="All">All Status</option><option>Open</option><option>In Progress</option><option>Resolved</option></select>
+      <button onclick="seedDemo()" class="bg-slate-900 text-white px-4 py-2 rounded-full text-sm">Load Demo Tickets</button>
+    </div>
+    <div id="list" class="space-y-3"></div>
+  </div>
+</div>
+
+<script>
+let tickets = JSON.parse(localStorage.getItem('helpdesk_tickets')||'[]');
+function save(){ localStorage.setItem('helpdesk_tickets', JSON.stringify(tickets)); render(); }
+function showTab(t){
+  ['new','all','dashboard'].forEach(x=>document.getElementById('tab-'+x).classList.add('hidden'));
+  document.getElementById('tab-'+t).classList.remove('hidden');
+  render();
+}
+function createTicket(){
+  const name=document.getElementById('f-name').value.trim();
+  const desc=document.getElementById('f-desc').value.trim();
+  if(!name||!desc){ alert('Please enter your name and problem'); return; }
+  tickets.unshift({
+    id: 'TKT-'+Math.floor(1000+Math.random()*9000),
+    name, dept: document.getElementById('f-dept').value,
+    cat: document.getElementById('f-cat').value,
+    prio: document.getElementById('f-prio').value,
+    desc, status:'Open', comment:'', created: new Date().toLocaleString()
+  });
+  save(); alert('Ticket created! IT team will contact you.');
+  document.getElementById('f-desc').value='';
+  showTab('all');
+}
+function changeStatus(i, s){ tickets[i].status=s; save(); }
+function addComment(i){
+  const c = prompt('Add solution / comment:');
+  if(c!==null){ tickets[i].comment=c; save(); }
+}
+function delTicket(i){ if(confirm('Delete this ticket?')){ tickets.splice(i,1); save(); } }
+function seedDemo(){
+  tickets = [
+    {id:'TKT-1021',name:'Mary Phiri',dept:'Finance',cat:'Printer / Scanner',prio:'High',desc:'Printer on 2nd floor shows paper jam, cannot print salaries',status:'Open',comment:'',created:'Today 09:12'},
+    {id:'TKT-1020',name:'John Banda',dept:'Sales',cat:'Network / Internet / WiFi',prio:'Urgent',desc:'WiFi down in sales office, no internet since morning',status:'In Progress',comment:'Router restarted, checking ISP',created:'Today 08:45'},
+    {id:'TKT-1019',name:'Grace Mwanza',dept:'HR',cat:'Account / Password',prio:'Medium',desc:'Forgot email password, cannot login',status:'Resolved',comment:'Password reset, user logged in',created:'Yesterday 15:20'},
+  ];
+  save(); showTab('all');
+}
+function render(){
+  const q=(document.getElementById('search')?.value||'').toLowerCase();
+  const fs=document.getElementById('filter-status')?.value||'All';
+  document.getElementById('stat-total').textContent=tickets.length;
+  document.getElementById('stat-open').textContent=tickets.filter(t=>t.status==='Open').length;
+  document.getElementById('stat-progress').textContent=tickets.filter(t=>t.status==='In Progress').length;
+  document.getElementById('stat-resolved').textContent=tickets.filter(t=>t.status==='Resolved').length;
+  const list=document.getElementById('list'); if(!list) return;
+  const filtered=tickets.map((t,i)=>({t,i})).filter(({t})=> (fs==='All'||t.status===fs) && (t.name+t.desc+t.cat).toLowerCase().includes(q));
+  list.innerHTML = filtered.length? '' : '<p class="text-slate-500 bg-white p-6 rounded-2xl text-center">No tickets yet. Click + New Ticket or Load Demo Tickets.</p>';
+  filtered.forEach(({t,i})=>{
+    const color = t.status==='Open'?'bg-red-100 text-red-700':t.status==='In Progress'?'bg-yellow-100 text-yellow-700':'bg-green-100 text-green-700';
+    const prioColor = t.prio==='Urgent'?'bg-red-600 text-white':t.prio==='High'?'bg-orange-500 text-white':'bg-slate-200';
+    list.innerHTML += `<div class="bg-white rounded-2xl p-5 shadow">
+      <div class="flex justify-between flex-wrap gap-2"><b>${t.id} • ${t.name}</b><span class="text-xs px-3 py-1 rounded-full ${color}">${t.status}</span></div>
+      <p class="text-sm text-slate-500 mt-1">${t.dept} • ${t.cat} • ${t.created}</p>
+      <p class="mt-2">${t.desc}</p>
+      ${t.comment?`<p class="mt-2 bg-slate-100 p-3 rounded-xl text-sm"><b>IT Comment:</b> ${t.comment}</p>`:''}
+      <div class="flex gap-2 mt-3 flex-wrap">
+        <span class="text-xs px-3 py-1 rounded-full ${prioColor}">${t.prio} Priority</span>
+        <button onclick="changeStatus(${i},'In Progress')" class="bg-yellow-500 text-white px-3 py-1 rounded-full text-xs font-bold">Start Work</button>
+        <button onclick="changeStatus(${i},'Resolved')" class="bg-green-600 text-white px-3 py-1 rounded-full text-xs font-bold">Mark Resolved</button>
+        <button onclick="addComment(${i})" class="bg-slate-800 text-white px-3 py-1 rounded-full text-xs font-bold">Add Comment</button>
+        <button onclick="delTicket(${i})" class="text-red-600 px-2 py-1 text-xs">Delete</button>
+      </div></div>`;
+  });
+}
+render();
+</script>
+</body>
+</html>
